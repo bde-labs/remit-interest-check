@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -u
+cd "$(dirname "$0")" || exit 1
+export PYTHONDONTWRITEBYTECODE=1
+fail=0
+python3 -B -m unittest discover -s tests -t . || fail=1
+for f in fannie_aa fannie_ss_upb fannie_payoff_aa freddie_pdd18 freddie_bd1 ginnie_full_month curtail_error float; do
+  python3 -B -m remit_interest_check samples/$f.json >/dev/null 2>&1
+  code=$?
+  case $f in
+    curtail_error) exp=1 ;;
+    float) exp=2 ;;
+    *) exp=0 ;;
+  esac
+  [ "$code" -eq "$exp" ] || { echo "expected exit $exp for samples/$f.json, got $code"; fail=1; }
+done
+python3 -B -m remit_interest_check --bogus >/dev/null 2>&1
+[ $? -eq 2 ] || { echo "expected exit 2 for --bogus"; fail=1; }
+if [ $fail -eq 0 ]; then echo "check: ok"; else echo "check: FAILED"; fi
+exit $fail
